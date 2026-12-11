@@ -180,3 +180,23 @@ func TestForeverPvP(t *testing.T) {
 		}
 	}
 }
+
+// TestForeverReattributedWorldDrops: classic world loot the upstream
+// pins on whichever Forever-new mob dropped it reads as a world drop;
+// a Forever-new item from a Forever-new boss keeps its name.
+func TestForeverReattributedWorldDrops(t *testing.T) {
+	d, err := LoadForever()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int{1981, 870, 2957} { // Icemail Jerkin, Fiery War Axe, Journeyman's Vest
+		it := d.Items[id]
+		if len(it.Sources) != 1 || it.Sources[0].Drop == nil || it.Sources[0].Drop.OtherName != WorldDrop {
+			t.Errorf("%s: sources %+v, want one world drop", it.Name, it.Sources)
+		}
+	}
+	it := d.Items[270227] // Ephemeral Choker, Faldrim Anvilmar
+	if len(it.Sources) == 0 || it.Sources[0].Drop == nil || it.Sources[0].Drop.NPCID == 0 {
+		t.Errorf("%s lost its named source: %+v", it.Name, it.Sources)
+	}
+}

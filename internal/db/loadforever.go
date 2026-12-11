@@ -313,10 +313,47 @@ func ParseForever(main, leftover []byte) (*Database, error) {
 			it.Sources = []Source{{Drop: &DropSource{OtherName: WorldDrop}}}
 		}
 	}
+	d.reattributeWorldDrops()
 	d.Rules = ForeverRules()
 	d.classifyForeverPvP()
 	d.pool = d.buildPool()
 	return d, nil
+}
+
+// foreverFirstNewID is where Forever's own ids begin, items and NPCs
+// alike (classic ids stay below 30000).
+const foreverFirstNewID = 250000
+
+// reattributeWorldDrops turns misattributed world loot back into world
+// drops. The upstream records an item as dropping from whichever mobs
+// were seen dropping it; for classic world drops (Icemail Jerkin, the
+// Journeyman's and Brackwater sets) those are ordinary Forever-new
+// mobs — a Cinderscale Warrior dropping an epic at 1 in ~12000. A
+// pre-Forever item whose every drop source is a Forever-new NPC is
+// world loot; Forever-new items from Forever-new bosses keep their
+// named source.
+func (d *Database) reattributeWorldDrops() {
+	for id, it := range d.Items {
+		if id >= foreverFirstNewID {
+			continue
+		}
+		var kept []Source
+		drops := 0
+		for _, s := range it.Sources {
+			if s.Drop != nil && s.Drop.NPCID != 0 && s.Drop.OtherName == "" {
+				if s.Drop.NPCID < foreverFirstNewID {
+					drops = -1 // a classic mob stands behind it: keep as is
+					break
+				}
+				drops++
+				continue
+			}
+			kept = append(kept, s)
+		}
+		if drops > 0 {
+			it.Sources = append(kept, Source{Drop: &DropSource{OtherName: WorldDrop}})
+		}
+	}
 }
 
 // ForeverRules is the Forever classification table set; the PvP table
